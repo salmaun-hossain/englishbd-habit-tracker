@@ -1,0 +1,11 @@
+{
+  "product_id": "APP-004",
+  "name": "Habit Tracker",
+  "package": "com.englishbd.habittracker",
+  "stage": "HT-04_IN_PROGRESS",
+  "production_implementation": false,
+  "design_approval": false,
+  "published": false,
+  "reference_app002_commit": "4288c869a01d48fa695c1877fa7e4699e180d01c",
+  "reference_app003_commit": "08daf887352560ae8c35982ed17d0a8c7169d10d"
+}
