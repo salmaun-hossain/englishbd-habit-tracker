@@ -369,7 +369,13 @@ class _PreviewScreenState extends State<PreviewScreen> {
           children: [
             Expanded(child: body),
             const SizedBox(width: 10),
-            const Icon(Icons.eco_outlined, color: Color(0xff2e5bff), size: 32),
+            Icon(
+              Icons.eco_outlined,
+              color: widget.dark
+                  ? const Color(0xff45a3f0)
+                  : const Color(0xff2e5bff),
+              size: 32,
+            ),
           ],
         ),
       );
