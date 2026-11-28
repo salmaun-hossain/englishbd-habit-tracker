@@ -126,4 +126,52 @@ void main() {
       expect(await store.db.query('occurrences'), isEmpty);
     },
   );
+  test(
+    'count progress updates atomically and preserves partial vs complete',
+    () async {
+      final id = await store.createHabit(
+        name: 'Water',
+        localDate: '2026-11-02',
+        weekdaysMask: 127,
+        kind: 'count',
+        target: 2,
+        unit: 'glasses',
+      );
+      final day = DateTime(2026, 11, 2);
+      await store.adjustProgress(
+        habitId: id,
+        localDay: day,
+        timezoneId: 'Asia/Dhaka',
+        delta: 1,
+      );
+      var rows = await store.todayHabits(day);
+      expect(rows.single['amount'], 1.0);
+      expect(rows.single['completed'], 0);
+      await store.adjustProgress(
+        habitId: id,
+        localDay: day,
+        timezoneId: 'Asia/Dhaka',
+        delta: 1,
+      );
+      rows = await store.todayHabits(day);
+      expect(rows.single['amount'], 2.0);
+      expect(rows.single['completed'], 1);
+      await store.adjustProgress(
+        habitId: id,
+        localDay: day,
+        timezoneId: 'Asia/Dhaka',
+        delta: -1,
+      );
+      rows = await store.todayHabits(day);
+      expect(rows.single['amount'], 1.0);
+      expect(rows.single['completed'], 0);
+      await store.adjustProgress(
+        habitId: id,
+        localDay: day,
+        timezoneId: 'Asia/Dhaka',
+        delta: -10,
+      );
+      expect(await store.db.query('occurrences'), isEmpty);
+    },
+  );
 }

@@ -13,3 +13,4 @@
 - Exact-alarm and notification behavior, launcher widget, purchases, backup, real devices and independent QA remain untested.
 - Subsequent checkpoint: 12 automated tests passed, including rename and cascade deletion. The new date-picker, rename and delete UI has not received an Android emulator acceptance pass yet.
 - Latest Android API 36 debug build: created a fictional habit, archived/restored, renamed, and deleted it; the checkbox exposed its label. Test habit was removed. Weekday customization and date picker were not exercised in that emulator pass.
+- SQLite v1→v2 migration and partial measured progress: automated tests passed. Android API 36 emulator preserved an existing completed test habit across upgrade and retained a count habit's partial progress after restart. Test records were cleared. Full suite: 15 tests passed. Duration timer, custom units and broader schedule behavior remain untested/unimplemented.

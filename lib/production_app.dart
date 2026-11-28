@@ -127,6 +127,9 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
         name: draft.name,
         localDate: HabitDate.key(DateTime.now()),
         weekdaysMask: draft.weekdaysMask,
+        kind: draft.kind,
+        target: draft.target,
+        unit: draft.unit,
       );
       await _refresh();
     } catch (_) {
@@ -155,6 +158,32 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not update this habit.')),
+        );
+      }
+    }
+  }
+
+  String _formatAmount(num value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
+
+  Future<void> _adjust(Map<String, Object?> item, double delta) async {
+    final day = viewedDay;
+    try {
+      final tz = await const MethodChannel('englishbd.habit.preview')
+          .invokeMethod<String>('timezoneId');
+      if (tz == null || tz.isEmpty) throw StateError('Timezone unavailable');
+      await database!.adjustProgress(
+        habitId: item['id']! as int,
+        localDay: day,
+        timezoneId: tz,
+        delta: delta,
+      );
+      await _refresh();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update progress.')),
         );
       }
     }
@@ -342,14 +371,45 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
                         Card(
                           child: ListTile(
                             title: Text(item['name']! as String),
-                            leading: Semantics(
-                              label: 'Complete ${item['name']}',
-                              child: Checkbox(
-                                value: (item['completed'] as int) == 1,
-                                onChanged: (value) =>
-                                    _toggle(item, value ?? false),
-                              ),
-                            ),
+                            leading:
+                                item['kind'] == 'count' ||
+                                    item['kind'] == 'duration'
+                                ? null
+                                : Semantics(
+                                    label: 'Complete ${item['name']}',
+                                    child: Checkbox(
+                                      value: (item['completed'] as int) == 1,
+                                      onChanged: (value) =>
+                                          _toggle(item, value ?? false),
+                                    ),
+                                  ),
+                            subtitle:
+                                item['kind'] == 'count' ||
+                                    item['kind'] == 'duration'
+                                ? Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Decrease progress',
+                                        onPressed: () => _adjust(item, -1),
+                                        icon: const Icon(
+                                          Icons.remove_circle_outline,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${_formatAmount(item['amount'] as num)} / ${_formatAmount(item['target'] as num)} ${item['unit']}',
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Increase progress',
+                                        onPressed: () => _adjust(item, 1),
+                                        icon: const Icon(
+                                          Icons.add_circle_outline,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : null,
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -396,9 +456,18 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 }
 
 class _HabitDraft {
-  const _HabitDraft(this.name, this.weekdaysMask);
+  const _HabitDraft(
+    this.name,
+    this.weekdaysMask,
+    this.kind,
+    this.target,
+    this.unit,
+  );
   final String name;
   final int weekdaysMask;
+  final String kind;
+  final double target;
+  final String unit;
 }
 
 class _CreateHabitDialog extends StatefulWidget {
@@ -409,16 +478,39 @@ class _CreateHabitDialog extends StatefulWidget {
 
 class _CreateHabitDialogState extends State<_CreateHabitDialog> {
   final controller = TextEditingController();
+  final targetController = TextEditingController(text: '1');
   int weekdaysMask = 127;
+  String kind = 'simple';
+  bool invalidTarget = false;
   @override
   void dispose() {
     controller.dispose();
+    targetController.dispose();
     super.dispose();
   }
 
   void submit() {
+    final measured = kind == 'count' || kind == 'duration';
+    final target = measured ? double.tryParse(targetController.text) : 1.0;
+    if (target == null || !target.isFinite || target <= 0 || target > 1000000) {
+      setState(() => invalidTarget = true);
+      return;
+    }
     if (weekdaysMask != 0) {
-      Navigator.pop(context, _HabitDraft(controller.text, weekdaysMask));
+      Navigator.pop(
+        context,
+        _HabitDraft(
+          controller.text,
+          weekdaysMask,
+          kind,
+          target,
+          kind == 'duration'
+              ? 'minutes'
+              : kind == 'count'
+              ? 'times'
+              : '',
+        ),
+      );
     }
   }
 
@@ -438,6 +530,36 @@ class _CreateHabitDialogState extends State<_CreateHabitDialog> {
             decoration: const InputDecoration(labelText: 'Habit name'),
             onSubmitted: (_) => submit(),
           ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: kind,
+            decoration: const InputDecoration(labelText: 'Habit type'),
+            items: const [
+              DropdownMenuItem(value: 'simple', child: Text('Yes / no')),
+              DropdownMenuItem(value: 'count', child: Text('Count')),
+              DropdownMenuItem(value: 'duration', child: Text('Duration')),
+              DropdownMenuItem(value: 'avoid', child: Text('Avoidance')),
+            ],
+            onChanged: (value) => setState(() {
+              kind = value ?? 'simple';
+              invalidTarget = false;
+            }),
+          ),
+          if (kind == 'count' || kind == 'duration')
+            TextField(
+              controller: targetController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: kind == 'duration'
+                    ? 'Target minutes'
+                    : 'Target count',
+                errorText: invalidTarget
+                    ? 'Enter a number greater than zero.'
+                    : null,
+              ),
+            ),
           const SizedBox(height: 12),
           const Text('Repeat on'),
           Wrap(
