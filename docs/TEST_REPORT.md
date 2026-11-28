@@ -12,3 +12,4 @@
 - Android API 36 emulator: created fictional habit, marked it complete, force-stopped and reopened the app, and observed the completion persisted. A dialog lifecycle crash was found and fixed; the later weekday selector and archive UI have widget coverage but not yet been retested on Android. Test-only emulator records were cleared.
 - Exact-alarm and notification behavior, launcher widget, purchases, backup, real devices and independent QA remain untested.
 - Subsequent checkpoint: 12 automated tests passed, including rename and cascade deletion. The new date-picker, rename and delete UI has not received an Android emulator acceptance pass yet.
+- Latest Android API 36 debug build: created a fictional habit, archived/restored, renamed, and deleted it; the checkbox exposed its label. Test habit was removed. Weekday customization and date picker were not exercised in that emulator pass.
