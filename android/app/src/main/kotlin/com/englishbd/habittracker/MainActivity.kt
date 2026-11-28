@@ -8,7 +8,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "englishbd.habit.preview").setMethodCallHandler { call, result ->
-            if (call.method == "preview") result.success(mapOf(
+            if (call.method == "timezoneId") result.success(java.util.TimeZone.getDefault().id)
+            else if (call.method == "preview") result.success(mapOf(
                 "screen" to (intent.getStringExtra("screen") ?: "home"),
                 "concept" to (intent.getStringExtra("concept") ?: "a"),
                 "dark" to intent.getBooleanExtra("dark", false)

@@ -1,7 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-void main() => runApp(const HabitPreview());
+import 'production_app.dart';
+
+void main() => runApp(
+  const bool.fromEnvironment('HABIT_PREVIEW')
+      ? const HabitPreview()
+      : const HabitApp(),
+);
 
 // Design prototype only: all examples are fictional and held in memory.
 class HabitPreview extends StatefulWidget {

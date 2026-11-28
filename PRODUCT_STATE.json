@@ -2,8 +2,8 @@
   "product_id": "APP-004",
   "name": "Habit Tracker",
   "package": "com.englishbd.habittracker",
-  "stage": "DESIGN_APPROVAL_REQUIRED",
-  "production_implementation": false,
+  "stage": "HT-07_IN_PROGRESS",
+  "production_implementation": "partial_offline_core",
   "design_approval": false,
   "published": false,
   "reference_app002_commit": "4288c869a01d48fa695c1877fa7e4699e180d01c",
@@ -11,6 +11,8 @@
   "recommended_concept": "B",
   "screenshots_captured": 16,
   "concept_screenshots": 18,
-  "preview_only": true,
-  "github_repository": "https://github.com/salmaun-hossain/englishbd-habit-tracker"
+  "preview_only": false,
+  "github_repository": "https://github.com/salmaun-hossain/englishbd-habit-tracker",
+  "design_gate_waived": true,
+  "prototype_approved": false
 }
