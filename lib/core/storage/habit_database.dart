@@ -147,6 +147,20 @@ class HabitDatabase {
     });
   }
 
+  Future<void> renameHabit(int id, String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || clean.length > 120) {
+      throw ArgumentError('Invalid habit name');
+    }
+    final changed = await db.update(
+      'habits',
+      {'name': clean},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (changed != 1) throw StateError('Habit does not exist');
+  }
+
   Future<List<Map<String, Object?>>> archivedHabits() => db.query(
     'habits',
     where: 'archived = ?',

@@ -38,6 +38,10 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   List<Map<String, Object?>> items = [];
   String? error;
   bool loading = true;
+  int refreshGeneration = 0;
+  bool followingToday = true;
+  DateTime selectedDay = DateTime.now();
+  DateTime get viewedDay => followingToday ? DateTime.now() : selectedDay;
   @override
   void initState() {
     super.initState();
@@ -70,9 +74,11 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   Future<void> _refresh() async {
+    final generation = ++refreshGeneration;
+    final day = viewedDay;
     try {
-      final rows = await database!.todayHabits(DateTime.now());
-      if (mounted) {
+      final rows = await database!.todayHabits(day);
+      if (mounted && generation == refreshGeneration) {
         setState(() {
           items = rows;
           loading = false;
@@ -80,13 +86,29 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == refreshGeneration) {
         setState(() {
           loading = false;
           error = 'Could not load your habits.';
         });
       }
     }
+  }
+
+  Future<void> _chooseDate() async {
+    final now = DateTime.now();
+    final chosen = await showDatePicker(
+      context: context,
+      initialDate: viewedDay,
+      firstDate: DateTime(2000),
+      lastDate: now,
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      selectedDay = chosen;
+      followingToday = HabitDate.key(chosen) == HabitDate.key(now);
+    });
+    await _refresh();
   }
 
   Future<void> _add() async {
@@ -117,13 +139,14 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   Future<void> _toggle(Map<String, Object?> item, bool completed) async {
+    final day = viewedDay;
     try {
       final tz = await const MethodChannel('englishbd.habit.preview')
           .invokeMethod<String>('timezoneId');
       if (tz == null || tz.isEmpty) throw StateError('Timezone unavailable');
       await database!.setCompleted(
         habitId: item['id']! as int,
-        localDay: DateTime.now(),
+        localDay: day,
         timezoneId: tz,
         completed: completed,
       );
@@ -145,6 +168,57 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not archive this habit.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _rename(Map<String, Object?> item) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(initialName: item['name']! as String),
+    );
+    if (name == null || !mounted) return;
+    try {
+      await database!.renameHabit(item['id']! as int, name);
+      await _refresh();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter a valid habit name.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _delete(Map<String, Object?> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete habit?'),
+        content: const Text(
+          'This permanently deletes the habit and its local history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await database!.deleteHabit(item['id']! as int);
+      await _refresh();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not delete this habit.')),
         );
       }
     }
@@ -209,11 +283,16 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = viewedDay;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Habit Tracker'),
         actions: [
+          IconButton(
+            tooltip: 'Choose date',
+            onPressed: database == null ? null : _chooseDate,
+            icon: const Icon(Icons.calendar_month_outlined),
+          ),
           IconButton(
             tooltip: 'Archived habits',
             onPressed: database == null ? null : _showArchived,
@@ -244,7 +323,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
                     padding: const EdgeInsets.all(20),
                     children: [
                       Text(
-                        'Today',
+                        followingToday ? 'Today' : 'History',
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                       Text(
@@ -271,10 +350,32 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
                                     _toggle(item, value ?? false),
                               ),
                             ),
-                            trailing: IconButton(
-                              tooltip: 'Archive habit',
-                              icon: const Icon(Icons.archive_outlined),
-                              onPressed: () => _archive(item),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Archive habit',
+                                  icon: const Icon(Icons.archive_outlined),
+                                  onPressed: () => _archive(item),
+                                ),
+                                PopupMenuButton<String>(
+                                  tooltip: 'More habit options',
+                                  onSelected: (choice) {
+                                    if (choice == 'rename') _rename(item);
+                                    if (choice == 'delete') _delete(item);
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text('Rename'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -362,6 +463,46 @@ class _CreateHabitDialogState extends State<_CreateHabitDialog> {
       FilledButton(
         onPressed: weekdaysMask == 0 ? null : submit,
         child: const Text('Create'),
+      ),
+    ],
+  );
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initialName});
+  final String initialName;
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController controller = TextEditingController(
+    text: widget.initialName,
+  );
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Rename habit'),
+    content: TextField(
+      controller: controller,
+      autofocus: true,
+      maxLength: 120,
+      decoration: const InputDecoration(labelText: 'Habit name'),
+      onSubmitted: (value) => Navigator.pop(context, value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, controller.text),
+        child: const Text('Save'),
       ),
     ],
   );

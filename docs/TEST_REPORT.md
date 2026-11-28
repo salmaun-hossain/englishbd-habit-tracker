@@ -11,3 +11,4 @@
 - Flutter widget tests cover prototype navigation, compact-screen layouts and creation/archive/restore of a local habit. Full suite: 11 tests passed; `flutter analyze` passed.
 - Android API 36 emulator: created fictional habit, marked it complete, force-stopped and reopened the app, and observed the completion persisted. A dialog lifecycle crash was found and fixed; the later weekday selector and archive UI have widget coverage but not yet been retested on Android. Test-only emulator records were cleared.
 - Exact-alarm and notification behavior, launcher widget, purchases, backup, real devices and independent QA remain untested.
+- Subsequent checkpoint: 12 automated tests passed, including rename and cascade deletion. The new date-picker, rename and delete UI has not received an Android emulator acceptance pass yet.

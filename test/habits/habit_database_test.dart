@@ -101,4 +101,29 @@ void main() {
       );
     },
   );
+  test(
+    'renaming keeps history and deletion removes associated records',
+    () async {
+      final id = await store.createHabit(
+        name: 'Walk',
+        localDate: '2026-11-02',
+        weekdaysMask: 127,
+      );
+      await store.setCompleted(
+        habitId: id,
+        localDay: DateTime(2026, 11, 2),
+        timezoneId: 'Asia/Dhaka',
+        completed: true,
+      );
+      await store.renameHabit(id, 'Walk outdoors');
+      expect(
+        (await store.todayHabits(DateTime(2026, 11, 2))).single['name'],
+        'Walk outdoors',
+      );
+      expect((await store.db.query('occurrences')).length, 1);
+      await store.deleteHabit(id);
+      expect(await store.db.query('schedule_versions'), isEmpty);
+      expect(await store.db.query('occurrences'), isEmpty);
+    },
+  );
 }
